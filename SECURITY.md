@@ -3,8 +3,8 @@
 ## Reporting
 
 Please do **not** report vulnerabilities as public issues. Report them privately via
-GitHub Security Advisories on the repository or by email to the maintainer
-([mleem97](https://github.com/mleem97)) with the subject `[SECURITY] GregLint` and:
+[GitHub’s private vulnerability report form](https://github.com/mleem97/gregLint/security/advisories/new).
+Include the following details:
 
 - affected version (`VERSION` / commit),
 - steps to reproduce,

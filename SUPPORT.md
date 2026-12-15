@@ -5,7 +5,7 @@
 - **Bug reports & feature requests:** [GitHub Issues](https://github.com/mleem97/gregLint/issues)
   (use the templates).
 - **Questions & usage help:** the GregFramework Discord ([discord.gg/greg](https://discord.gg/greg)).
-- **Security issues:** privately via [SECURITY.md](SECURITY.md) — never as a public issue.
+- **Security issues:** [report privately on GitHub](https://github.com/mleem97/gregLint/security/advisories/new) — never as a public issue.
 
 ## Before opening an issue
 
