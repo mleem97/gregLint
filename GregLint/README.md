@@ -25,6 +25,7 @@ greglint [--format text|json] [--severity-floor info|warning|error]
 
 | Flag | Effect |
 |---|---|
+| `--version` | Print `greglint <version>` and exit 0 without scanning or applying fixes. |
 | `--format json` | Machine output (`tool/version/findings/appliedFixes/summary`) |
 | `--severity-floor` | Exit 1 from this severity up (default: `error`) |
 | `--fix` | Normalize `mod.json` files (sorted keys, indent; `.bak` backup first). IL findings are **report-only** — rewriting IL risks breaking signatures. |

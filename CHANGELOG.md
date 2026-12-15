@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version: see [
 
 ## [Unreleased]
 
+- Print the release version with `greglint --version`. JSON reports use the same build-time `VERSION`.
+- Link directly to GitHub’s private vulnerability reporting form.
+
 ## [1.0.0]
 
 ### Added

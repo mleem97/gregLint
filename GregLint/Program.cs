@@ -6,10 +6,12 @@
 // Exit: 0 = clean, 1 = findings at/above floor, 2 = usage/IO error.
 
 using GregLint;
+using System.Reflection;
 
 internal static class Program
 {
-    private const string Version = "1.0.0";
+    private static readonly string Version = typeof(Program).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     public static int Main(string[] args)
     {
@@ -37,6 +39,9 @@ internal static class Program
                         args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
                         StringComparer.OrdinalIgnoreCase);
                     break;
+                case "--version":
+                    Console.WriteLine($"greglint {Version}");
+                    return 0;
                 case "-h":
                 case "--help":
                     Console.WriteLine(Usage());
@@ -120,6 +125,7 @@ internal static class Program
     private static string Usage() =>
         "Usage: greglint [--format text|json] [--severity-floor info|warning|error]\n" +
         "                [--fix] [--rules GL001,GL002,...] <path>...\n" +
+        "       greglint --version\n" +
         "  <path>  mod folder, game Mods dir, or single .dll (file mode filters to it).\n" +
         "  --fix   normalize mod.json files (with .bak backup). IL findings are report-only.\n" +
         "Exit: 0 clean, 1 findings at/above floor, 2 usage/IO error.";

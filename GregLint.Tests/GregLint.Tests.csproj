@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="../VERSION" Link="VERSION" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\GregLint\GregLint.csproj" />
   </ItemGroup>
 

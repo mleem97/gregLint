@@ -22,6 +22,8 @@ dotnet publish GregLint -c Release -o /opt/greglint
 ```
 
 ```bash
+greglint --version
+
 # Full check with JSON report, warnings fail the build:
 greglint --severity-floor warning --format json Mods/ > lint.json
 
