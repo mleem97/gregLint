@@ -178,6 +178,41 @@ public sealed class FileRuleTests : IDisposable
     }
 
     [Fact]
+    public void Version_Matches_Release_And_Json_Without_Scanning_Or_Fixing()
+    {
+        var root = NewRoot();
+        var file = Path.Combine(root, "mod.json");
+        File.WriteAllText(file, "{}");
+        var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "VERSION")).Trim();
+        var stdout = Console.Out;
+        var stderr = Console.Error;
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        try
+        {
+            Console.SetOut(output);
+            Console.SetError(errors);
+            Program.Main(["--version"]).Should().Be(0);
+            output.ToString().Should().Be($"greglint {expected}{Environment.NewLine}");
+            output.GetStringBuilder().Clear();
+            Program.Main(["--fix", root, "--version"]).Should().Be(0);
+            output.ToString().Should().Be($"greglint {expected}{Environment.NewLine}");
+            File.Exists(file + ".bak").Should().BeFalse();
+            File.ReadAllText(file).Should().Be("{}");
+            output.GetStringBuilder().Clear();
+            Program.Main(["--format", "json", root]).Should().Be(1);
+            using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+            json.RootElement.GetProperty("version").GetString().Should().Be(expected);
+            errors.ToString().Should().BeEmpty();
+        }
+        finally
+        {
+            Console.SetOut(stdout);
+            Console.SetError(stderr);
+        }
+    }
+
+    [Fact]
     public void Cli_ExitCodes_And_UnknownRule()
     {
         var root = NewRoot();

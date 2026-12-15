@@ -22,6 +22,8 @@ dotnet publish GregLint -c Release -o /opt/greglint
 ```
 
 ```bash
+greglint --version
+
 # Full check with JSON report, warnings fail the build:
 greglint --severity-floor warning --format json Mods/ > lint.json
 
@@ -46,11 +48,9 @@ recommended fields. Full catalog: [`GregLint/README.md`](GregLint/README.md).
 dotnet test GregLint.Tests
 ```
 
-55 tests, fully offline (in-memory Cecil fixtures — no compilation, no
-game). Measured **99.05% line / 90.81% branch**; every reachable line is
-covered, the 7 remaining defensive lines are documented in
-[`GregLint/README.md`](GregLint/README.md). Methodology:
-[`docs/coverage.md`](docs/coverage.md).
+66 offline tests exercise all 12 rules, the engine and the CLI. Coverlet
+measures **100% line, branch and method coverage** of the GregLint module
+in Debug and Release. See [the reproduction steps](docs/coverage.md).
 
 ## Repository layout
 

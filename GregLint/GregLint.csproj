@@ -8,6 +8,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>GregLint</RootNamespace>
     <AssemblyName>greglint</AssemblyName>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../VERSION').Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Description>Static analysis + auto-fix for gregCore mods (offline, deterministic).</Description>
   </PropertyGroup>
 

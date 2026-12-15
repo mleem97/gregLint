@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). Version: see [
 
 ## [Unreleased]
 
+- Handle trailing directory separators in GL101 and GL103, using platform path semantics.
+- Test CLI and metadata error paths without coverage exclusions. Update xUnit to 2.9.3.
+
+- Print the release version with `greglint --version`. JSON reports use the same build-time `VERSION`.
+- Link directly to GitHub’s private vulnerability reporting form.
+
 ## [1.0.0]
 
 ### Added

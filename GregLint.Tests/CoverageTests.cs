@@ -421,6 +421,154 @@ public sealed class CoverageTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => engine.Run(new LintContext { Root = NewRoot() }));
     }
 
+    [Fact]
+    public void Cli_Reports_Invalid_Paths_And_Engine_Errors()
+    {
+        var engine = new Engine(extraTreeRules: [new EvilIdRule()]);
+        var old = Console.Error;
+        using var errors = new StringWriter();
+        try
+        {
+            Console.SetError(errors);
+            Program.Main(["bad\0path"]).Should().Be(2);
+            errors.ToString().Should().Contain("bad path");
+            Program.Run([NewRoot()], engine).Should().Be(2);
+            errors.ToString().Should().Contain("boom-id");
+        }
+        finally { Console.SetError(old); }
+    }
+
+    [Fact]
+    public void Missing_And_Blank_Roots_Have_No_Entries()
+    {
+        foreach (var root in new[] { " ", Path.Combine(NewRoot(), "missing") })
+        {
+            Tree.AllFiles(root, ".dll").Should().BeEmpty();
+            Tree.DeactivatedFiles(root, ".dll").Should().BeEmpty();
+            Tree.AllDirs(root).Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public void Manifest_Root_Is_Not_Traversal_And_Null_Mod_Has_No_Recommendations()
+    {
+        var root = NewRoot();
+        File.WriteAllText(Path.Combine(root, "manifest.json"), """{"Mods":["."]}""");
+        File.WriteAllText(Path.Combine(root, "mod.json"), "null");
+        var result = new Engine().Run(new LintContext { Root = root });
+        result.Findings.Should().ContainSingle().Which.Message.Should().Contain("not a .dll");
+        result.Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GL103_Accepts_Trailing_Separators_And_Rejects_Parent_And_Other_Roots()
+    {
+        var root = NewRoot();
+        File.WriteAllText(Path.Combine(root, "manifest.json"), """{"Mods":["local.dll",".."]}""");
+        File.WriteAllText(Path.Combine(root, "local.dll"), "");
+        var ctx = new LintContext { Root = root + Path.DirectorySeparatorChar };
+        new ManifestRule().Check(ctx).Should().ContainSingle().Which.Message.Should().Contain("escapes");
+        // GetRelativePath returns an absolute path for different Windows volumes.
+        ManifestRule.IsInsideRoot(root).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Normalization_Is_Idempotent()
+    {
+        var root = NewRoot();
+        var file = Path.Combine(root, "mod.json");
+        File.WriteAllText(file, """{"name":"Sample","id":"sample"}""");
+        var engine = new Engine();
+        engine.Run(new LintContext { Root = root, ApplyFix = true }).AppliedFixes.Should().ContainSingle();
+        engine.Run(new LintContext { Root = root, ApplyFix = true }).AppliedFixes.Should().BeEmpty();
+        Directory.GetFiles(root, "*.bak*").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Netmodule_Without_Assembly_Is_Scanned()
+    {
+        var root = NewRoot();
+        using var module = ModuleDefinition.CreateModule("part", ModuleKind.NetModule);
+        module.Write(Path.Combine(root, "part.dll"));
+        var result = new Engine().Run(new LintContext { Root = root });
+        result.ScannedFiles.Should().ContainSingle();
+        result.SkippedFiles.Should().Be(0);
+    }
+
+    [Fact]
+    public void GL101_Ignores_Interfaces_And_Trailing_Separators()
+    {
+        var fx = New();
+        fx.AddClass("M", "IExample").Attributes = TypeAttributes.Interface | TypeAttributes.Abstract;
+        fx.AddClass("M", "Mod", fx.AddClass("MelonLoader", "MelonMod"));
+        var path = fx.Write();
+        var sub = Directory.CreateDirectory(Path.Combine(fx.Dir, "sub"));
+        File.Copy(path, Path.Combine(sub.FullName, "nested.dll"));
+        new ModLocationRule().Check(new LintContext { Root = fx.Dir + Path.DirectorySeparatorChar })
+            .Should().ContainSingle().Which.Subject.Should().Be("nested.dll");
+    }
+
+    [Fact]
+    public void Helpers_Handle_Missing_Metadata_And_Empty_Strings()
+    {
+        new Finding().CompareTo(null).Should().BePositive();
+        Strings.Truncate(null!, 1).Should().BeEmpty();
+        "".Truncate(1).Should().BeEmpty();
+        Cecilx.HasAttribute(null!, "A").Should().BeFalse();
+        Cecilx.DerivesFrom(null!, "A").Should().BeFalse();
+        Cecilx.Implements(null!, "A").Should().BeFalse();
+        Cecilx.Instructions(null!).Should().BeEmpty();
+        Cecilx.HasExceptionHandler(null!).Should().BeFalse();
+        var fx = New();
+        var stub = new MethodDefinition("Stub", MethodAttributes.Abstract, fx.Module.TypeSystem.Void);
+        Cecilx.HasExceptionHandler(stub).Should().BeFalse();
+        Cecilx.Display(stub).Should().Be("::Stub");
+    }
+
+    private sealed class BrokenAttributes : ICustomAttributeProvider
+    {
+        public MetadataToken MetadataToken { get; set; }
+        public bool HasCustomAttributes => true;
+        public Mono.Collections.Generic.Collection<CustomAttribute> CustomAttributes =>
+            throw new InvalidOperationException("unreadable attributes");
+    }
+
+    [Fact]
+    public void Metadata_Queries_Tolerate_Missing_And_Unrelated_References()
+    {
+        Cecilx.HasAttribute(new BrokenAttributes(), "A").Should().BeFalse();
+        var fx = New();
+        var type = fx.AddClass("M", "Test");
+        type.Interfaces.Add(new InterfaceImplementation(fx.Module.ImportReference(typeof(IDisposable))));
+        Cecilx.Implements(type, "Unrelated").Should().BeFalse();
+        var orphan = new MethodReference(".ctor", fx.Module.TypeSystem.Void);
+        type.CustomAttributes.Add(new CustomAttribute(orphan));
+        fx.AddAttribute(type, fx.AddAttributeClass("M.Other"));
+        Cecilx.HasAttribute(type, "Unrelated").Should().BeFalse();
+        fx.AddMethod(type, "Init", null, il =>
+        {
+            il.Emit(OpCodes.Call, orphan);
+            il.Emit(OpCodes.Call, new MethodReference("GetQualityLevel", fx.Module.TypeSystem.Int32,
+                fx.AddClass("UnityEngine", "QualitySettings")));
+            il.Emit(OpCodes.Pop);
+            il.Emit(OpCodes.Ret);
+        });
+        new NoSetQualityLevelRule().Check(Ctx(fx)).Should().BeEmpty();
+        new ActivationOwnerRule().Check(Ctx(fx)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Patch_Constructors_Are_Ignored_And_Missing_Return_Type_Is_Reported()
+    {
+        var fx = New();
+        var type = fx.AddAttributeClass("M.Patch");
+        type.Methods.Add(new MethodDefinition("AbstractPatch", MethodAttributes.Abstract | MethodAttributes.Virtual, fx.Module.TypeSystem.Void));
+        fx.AddAttribute(type, fx.AddAttributeClass("HarmonyLib.HarmonyPatch"));
+        new PatchGuardRule().Check(Ctx(fx)).Should().BeEmpty();
+        fx.AddMethod(type, "Prefix").ReturnType = null;
+        new PrefixSignatureRule().Check(Ctx(fx)).Should().ContainSingle().Which.Message.Should().Contain("returns ?");
+    }
+
     // ── CLI edges ──
 
     [Fact]

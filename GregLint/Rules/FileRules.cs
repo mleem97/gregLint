@@ -17,18 +17,13 @@ public sealed class ModLocationRule : ITreeRule
         var out_ = new List<Finding>();
         foreach (var file in Tree.AllFiles(ctx.Root, ".dll"))
         {
-            string? dir = null;
-            try { dir = Path.GetDirectoryName(Path.GetFullPath(file)); } catch { continue; }
-            string root;
-            try { root = Path.GetFullPath(ctx.Root); } catch { continue; }
-            if (string.Equals(dir, root, OperatingSystem.IsWindows()
-                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                continue;
+            string relative = Tree.Rel(ctx.Root, file);
+            if (Path.GetFileName(relative) == relative) continue;
             if (Cecilx.PathHasSegment(file, "gregNative")) continue;
             if (!IsMelonMod(file)) continue;
             out_.Add(new Finding
             {
-                RuleId = Id, Severity = Severity.Error, File = Rel(ctx.Root, file),
+                RuleId = Id, Severity = Severity.Error, File = relative,
                 Subject = Path.GetFileName(file),
                 Message = "Melon mods must live directly in Mods/ (no subfolders).",
                 FixHint = "Move the DLL to Mods/ top level (or ship deps via gregDependencies)."
@@ -50,11 +45,6 @@ public sealed class ModLocationRule : ITreeRule
         }
         catch { /* not managed or unreadable */ }
         return false;
-    }
-
-    private static string Rel(string root, string file)
-    {
-        try { return Path.GetRelativePath(root, file); } catch { return file; }
     }
 }
 
@@ -113,7 +103,7 @@ public sealed class ManifestRule : ITreeRule
             foreach (var item in el.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.String) continue;
-                CheckEntry(ctx, path, section, item.GetString() ?? "", out_);
+                CheckEntry(ctx, path, section, item.GetString()!, out_);
             }
         }
         return out_;
@@ -134,8 +124,8 @@ public sealed class ManifestRule : ITreeRule
             return;
         }
         string full = Path.GetFullPath(Path.Combine(root, rel));
-        if (!full.Equals(root, StringComparison.OrdinalIgnoreCase) &&
-            !full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        string relative = Path.GetRelativePath(root, full);
+        if (!IsInsideRoot(relative))
         {
             out_.Add(Err(manifest, section, $"'{entry}' escapes Mods/ (traversal).", "Keep entries inside Mods/."));
             return;
@@ -153,6 +143,10 @@ public sealed class ManifestRule : ITreeRule
         if (!File.Exists(full))
             out_.Add(new Finding { RuleId = Id, Severity = Severity.Warning, File = Tree.Rel(ctx.Root, manifest), Subject = section, Message = $"'{entry}' not found.", FixHint = "Ship the file or drop the entry." });
     }
+
+    internal static bool IsInsideRoot(string relative) =>
+        !Path.IsPathRooted(relative) && relative != ".." &&
+        !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     private Finding Err(string manifest, string subject, string message, string hint) =>
         new() { RuleId = Id, Severity = Severity.Error, File = manifest, Subject = subject, Message = message, FixHint = hint };
@@ -183,7 +177,7 @@ internal static class ModJson
     }
 
     public static string Str(Dictionary<string, JsonElement> doc, string key) =>
-        doc.TryGetValue(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+        doc.TryGetValue(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()! : "";
 }
 
 /// <summary>GL104 mod.json schema (id/entry required) + --fix normalization.</summary>
@@ -197,7 +191,6 @@ public sealed class ModJsonRule : ITreeRule
         foreach (var dir in Tree.AllDirs(ctx.Root))
         {
             string manifest = Path.Combine(dir, "mod.json");
-            if (!File.Exists(manifest)) continue;
             var outcome = ModJson.TryRead(dir, out var doc, out var error);
             if (outcome == ModJson.Outcome.Missing) continue;
             if (doc == null)
@@ -260,13 +253,11 @@ public sealed class ModJsonRecommendedRule : ITreeRule
         var out_ = new List<Finding>();
         foreach (var dir in Tree.AllDirs(ctx.Root))
         {
-            string manifest = Path.Combine(dir, "mod.json");
-            if (!File.Exists(manifest)) continue;
             if (ModJson.TryRead(dir, out var doc, out _) != ModJson.Outcome.Ok || doc == null) continue;
             if (string.IsNullOrWhiteSpace(ModJson.Str(doc.Data, "name")))
-                out_.Add(new Finding { RuleId = Id, Severity = Severity.Warning, File = Tree.Rel(ctx.Root, manifest), Subject = "name", Message = "Missing recommended \"name\".", FixHint = "Add a display name." });
+                out_.Add(new Finding { RuleId = Id, Severity = Severity.Warning, File = Tree.Rel(ctx.Root, doc.Manifest), Subject = "name", Message = "Missing recommended \"name\".", FixHint = "Add a display name." });
             if (string.IsNullOrWhiteSpace(ModJson.Str(doc.Data, "version")))
-                out_.Add(new Finding { RuleId = Id, Severity = Severity.Warning, File = Tree.Rel(ctx.Root, manifest), Subject = "version", Message = "Missing recommended \"version\".", FixHint = "Add a SemVer version." });
+                out_.Add(new Finding { RuleId = Id, Severity = Severity.Warning, File = Tree.Rel(ctx.Root, doc.Manifest), Subject = "version", Message = "Missing recommended \"version\".", FixHint = "Add a SemVer version." });
         }
         return out_;
     }
