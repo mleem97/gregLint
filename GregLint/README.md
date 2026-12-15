@@ -84,12 +84,5 @@ dotnet test GregLint.Tests -p:CollectCoverage=true \
   -p:CoverletOutputFormat=cobertura -p:CoverletOutput=coverage/
 ```
 
-Measured: **99.05% line / 90.81% branch**. Every reachable line is
-covered. The 7 remaining lines are defensive single-statements proven
-unreachable-by-construction (verified by probe, not by belief):
-
-- `Program.cs`: `bad-path` / engine-failure catches — `Exists` checks
-  return `false` instead of throwing; the engine isolates per rule/file.
-- `Cecilx.cs`: outer metadata guards — in-memory models never throw on
-  member access (probed: disposed modules, null scopes); corrupt on-disk
-  modules are already rejected at read time (tested: truncated DLLs).
+See [coverage methodology](../docs/coverage.md) for the Debug and Release
+measurements and the 100% threshold command.

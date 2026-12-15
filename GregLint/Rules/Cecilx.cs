@@ -72,7 +72,7 @@ internal static class Cecilx
             foreach (var i in type.Interfaces)
             {
                 string? name = null;
-                try { name = i.InterfaceType?.FullName; } catch { continue; }
+                try { name = i.InterfaceType.FullName; } catch { continue; }
                 if (string.Equals(name, interfaceFullName, StringComparison.Ordinal))
                     return true;
             }
@@ -86,7 +86,7 @@ internal static class Cecilx
         // HasBody is false for abstract/P/Invoke stubs (no body to read).
         // A throwing Body getter means corrupt metadata: let it propagate
         // to the engine, which isolates + reports per rule.
-        if (method?.HasBody != true || method.Body?.Instructions == null)
+        if (method?.HasBody != true)
             return Enumerable.Empty<Instruction>();
         return method.Body.Instructions;
     }

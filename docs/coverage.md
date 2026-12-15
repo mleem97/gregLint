@@ -1,15 +1,31 @@
 # Coverage methodology — GregLint.Tests
 
-Goal: every reachable line covered; anything else documented, never
-hidden. Current measurement: **99.05% line / 90.81% branch**
-(coverlet, `--exclude [GregLint.Tests]*`).
+The 66 tests cover the GregLint production module. Coverlet reports 100%
+of instrumented lines, branches and methods without source exclusions.
+The test assembly, dependencies, VS Code extension and game runtime are
+outside this measurement.
+
+| .NET 8 on Linux | Lines | Branches |
+|---|---:|---:|
+| Debug | 748/748 | 372/372 |
+| Release | 586/586 | 365/365 |
+
+Compiler optimizations change the number of instrumented points.
 
 ## How to measure
 
+Run these commands from the repository root with the .NET SDK installed.
+
 ```bash
-dotnet test GregLint.Tests -p:CollectCoverage=true \
-  -p:CoverletOutputFormat=cobertura -p:CoverletOutput=coverage/
+for config in Debug Release; do
+  dotnet test GregLint.Tests -c "$config" -p:CollectCoverage=true \
+    -p:CoverletOutputFormat=cobertura -p:CoverletOutput=coverage/$config \
+    -p:Threshold=100 || exit 1
+done
 ```
+
+Reports are written to `GregLint.Tests/coverage/`. Run configurations
+sequentially so instrumentation never races on the same binaries.
 
 ## How the tests stay offline
 
@@ -25,17 +41,7 @@ Edge I/O is tested for real: exclusive file locks (unreadable
 subtrees (enumeration guards), NUL-byte manifest entries, symlink
 loops, garbage `.dll` files, truncated assemblies.
 
-## The 7 documented lines
-
-Each was proven unreachable-by-construction with a probe (not by
-belief); behavior is still verified by the passing suite:
-
-| Location | Line(s) | Why unreachable |
-|---|---|---|
-| `Program.cs` | bad-path catch, engine-failure catch | `Exists` checks return `false` instead of throwing; the engine isolates per rule/file |
-| `Cecilx.cs` | 2 loop braces + 3 outer metadata guards | In-memory models never throw on member access (probed: disposed modules, null scopes); corrupt on-disk modules are rejected at read time |
-
-Rules for keeping it that way: new code paths need positive +
-negative tests; new defensive catches need either a triggering test
-(see `BoomRef` in `Fixtures.cs` for metadata-read failures) or a
-justification row added to this table.
+The CLI error tests supply a path containing a NUL and a custom rule whose
+ID getter throws. Metadata tests exercise unrelated and unreadable attributes,
+missing references and standalone netmodules. Coverage describes these
+fixtures and does not establish compatibility with every game build.

@@ -67,7 +67,7 @@ public sealed class Engine
                 try
                 {
                     module = ModuleDefinition.ReadModule(file, new ReaderParameters { ReadSymbols = false });
-                    asmName = module.Assembly?.Name?.Name ?? Path.GetFileNameWithoutExtension(file);
+                    asmName = module.Assembly?.Name.Name ?? Path.GetFileNameWithoutExtension(file);
                 }
                 catch
                 {

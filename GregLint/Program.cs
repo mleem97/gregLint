@@ -13,7 +13,9 @@ internal static class Program
     private static readonly string Version = typeof(Program).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-    public static int Main(string[] args)
+    public static int Main(string[] args) => Run(args, new Engine());
+
+    internal static int Run(string[] args, Engine engine)
     {
         string format = "text";
         string floor = "error";
@@ -65,7 +67,6 @@ internal static class Program
             _ => Severity.Error,
         };
 
-        var engine = new Engine();
         if (only != null)
         {
             var known = new HashSet<string>(engine.AssemblyRules.Select(r => r.Id)
@@ -91,7 +92,8 @@ internal static class Program
             string root = path;
             try
             {
-                if (File.Exists(path)) root = Path.GetDirectoryName(Path.GetFullPath(path)) ?? path;
+                string absolute = Path.GetFullPath(path);
+                if (File.Exists(absolute)) root = Path.GetDirectoryName(absolute)!;
                 else if (!Directory.Exists(path)) { Console.Error.WriteLine($"greglint: not found: {path}"); return 2; }
             }
             catch { return BadPath(path); }
@@ -130,16 +132,12 @@ internal static class Program
         "  --fix   normalize mod.json files (with .bak backup). IL findings are report-only.\n" +
         "Exit: 0 clean, 1 findings at/above floor, 2 usage/IO error.";
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification =
-        "Defensive: Exists checks return false instead of throwing; reachable only via I/O race.")]
     private static int BadPath(string path)
     {
         Console.Error.WriteLine($"greglint: bad path: {path}");
         return 2;
     }
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification =
-        "Defensive: Engine isolates failures per rule and per file; reachable only via I/O race.")]
     private static int Fail(string path, Exception ex)
     {
         Console.Error.WriteLine($"greglint: {path}: {ex.GetBaseException().Message}");
